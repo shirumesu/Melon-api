@@ -1,7 +1,7 @@
 import { BangumiClient, mapLimit } from "./bangumi";
 import type { Airing } from "./bangumi_data";
 import { cacheKey, getOrSetJson } from "./cache";
-import { HttpError, type EpisodeBrief, type Env, type RefreshMode, type ScheduleOccurrence, type SubjectListItem } from "./types";
+import { BudgetSpent, HttpError, type EpisodeBrief, type Env, type RefreshMode, type ScheduleOccurrence, type SubjectListItem } from "./types";
 
 const STORE_KEY = "schedule/subjects-v1";
 const MINUTE_MS = 60 * 1000;
@@ -62,13 +62,6 @@ export class FetchBudget {
   /** Spends what is left, as when Bangumi asks to slow down. */
   stop(): void {
     this.left = 0;
-  }
-}
-
-/** A load the invocation's [FetchBudget] could not pay for. */
-export class BudgetSpent extends Error {
-  constructor() {
-    super("This invocation has used its share of Bangumi requests.");
   }
 }
 

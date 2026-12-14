@@ -1,4 +1,4 @@
-import type { CachePolicy, Env } from "./types";
+import { BudgetSpent, type CachePolicy, type Env } from "./types";
 
 type CacheEnvelope<T> = {
   value: T;
@@ -74,7 +74,7 @@ export async function getOrSetJson<T>(
   ) {
     background(
       loadFresh(env, key, policy, loader, background, false).catch((error) => {
-        console.warn(`Background refresh failed for ${key}`, error);
+        if (!(error instanceof BudgetSpent)) console.warn(`Background refresh failed for ${key}`, error);
       }),
     );
     return result(key, stale, true, true);
@@ -86,7 +86,8 @@ export async function getOrSetJson<T>(
     if (stale && Date.now() - Date.parse(stale.expiresAt) <=
         (policy.maxStaleSeconds ?? DEFAULT_STALE_RETENTION_SECONDS) * 1000 &&
         (policy.canServeStale?.(stale.value) ?? true)) {
-      console.warn(`Loader failed for ${key}; returning stale cache`, error);
+      // A load put off for want of budget is no failure: the stale copy is what was meant.
+      if (!(error instanceof BudgetSpent)) console.warn(`Loader failed for ${key}; returning stale cache`, error);
       return result(key, stale, true, true);
     }
     throw error;

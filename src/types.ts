@@ -181,6 +181,16 @@ export type ApiError = {
  */
 export type RefreshMode = "cron" | "request";
 
+/**
+ * A load the invocation's share of Bangumi requests could not pay for: put
+ * off to a later request or run, not failed.
+ */
+export class BudgetSpent extends Error {
+  constructor() {
+    super("This invocation has used its share of Bangumi requests.");
+  }
+}
+
 export class HttpError extends Error {
   constructor(
     readonly status: number,
