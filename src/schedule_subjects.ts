@@ -198,10 +198,13 @@ async function refresh(
       Number(a.kind === "episodes") - Number(b.kind === "episodes") ||
       (a.at ?? 0) + a.ttl - ((b.at ?? 0) + b.ttl));
 
-  const client = new BangumiClient(env, mode, AbortSignal.timeout(20_000));
+  // The time the refresh has in all. Jobs it leaves wait for the next request
+  // or run, like those the budget cannot pay for, rather than fail at once.
+  const deadline = AbortSignal.timeout(20_000);
+  const client = new BangumiClient(env, mode, deadline);
   // Six at a time: a Worker keeps at most six connections open.
   await mapLimit(jobs, 6, async (job) => {
-    if (!budget.take()) return;
+    if (deadline.aborted || !budget.take()) return;
     const entry = store.get(job.id)!;
     try {
       if (job.kind === "brief") {
