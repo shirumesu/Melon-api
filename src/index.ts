@@ -62,7 +62,7 @@ export default {
     env: Env,
     ctx: ExecutionContext,
   ): Promise<void> {
-    ctx.waitUntil(event.cron === DAILY_CRON ? refreshMaterializedCaches(env) : refreshLive(env));
+    ctx.waitUntil(event.cron === DAILY_CRON ? refreshMaterializedCaches(env, "cron") : refreshLive(env));
   },
 };
 
@@ -122,7 +122,7 @@ async function route(
   if (request.method === "POST" && path === "v1/internal/refresh") {
     const rejected = requireAdmin(request, env);
     if (rejected) return rejected;
-    ctx.waitUntil(refreshMaterializedCaches(env));
+    ctx.waitUntil(refreshMaterializedCaches(env, "request"));
     return json(
       { accepted: true, startedAt: new Date().toISOString() },
       { headers: { "cache-control": "no-store" } },

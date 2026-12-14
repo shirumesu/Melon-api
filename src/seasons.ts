@@ -1,6 +1,6 @@
 import { BangumiClient, mapLimit } from "./bangumi";
 import { cacheKey, getOrSetJson } from "./cache";
-import type { Env, SeasonInfo, SubjectListItem } from "./types";
+import type { Env, RefreshMode, SeasonInfo, SubjectListItem } from "./types";
 import { seasonDateRange } from "./utils";
 
 /** Bangumi pages search results up to this offset. */
@@ -16,6 +16,7 @@ export function loadSeasonCatalogue(
   season: SeasonInfo,
   sort: "heat" | "rank",
   includeNsfw: boolean,
+  mode: RefreshMode,
   force = false,
   background?: (task: Promise<unknown>) => void,
 ) {
@@ -25,7 +26,7 @@ export function loadSeasonCatalogue(
     cacheKey(["season-catalogue-v2", season.code, sort, includeNsfw ? "all" : "safe"]),
     { ttlSeconds: 24 * 60 * 60, staleWhileRevalidateSeconds: 24 * 60 * 60, force },
     async () => {
-      const client = new BangumiClient(env);
+      const client = new BangumiClient(env, mode);
       const page = (offset: number) => client.searchSubjects({
         q: "", limit: 100, offset, sort,
         tags: [], metaTags: [], ratings: [], ranks: [], includeNsfw,

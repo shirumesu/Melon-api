@@ -173,6 +173,14 @@ export type ApiError = {
   };
 };
 
+/**
+ * Who waits on the work: a client's request, or a cron run, which nobody
+ * waits on. The cron refreshes whatever falls due before its next run; a
+ * request fetches what is missing, and what is overdue by more than a run,
+ * as when the cron stops.
+ */
+export type RefreshMode = "cron" | "request";
+
 export class HttpError extends Error {
   constructor(
     readonly status: number,

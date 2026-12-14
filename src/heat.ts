@@ -9,10 +9,9 @@ import {
   previousEpisode,
   weekOf,
   type FetchBudget,
-  type RefreshMode,
   type ScheduleSubject,
 } from "./schedule_subjects";
-import type { Env, SubjectListItem } from "./types";
+import type { Env, RefreshMode, SubjectListItem } from "./types";
 import { currentShanghaiDate, shanghaiDayStart } from "./utils";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

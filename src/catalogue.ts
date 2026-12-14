@@ -4,9 +4,9 @@ import { cacheKey, cleanupExpiredCacheObjects, getOrSetJson, queryCacheKey } fro
 import { cachedJson } from "./edge";
 import { HEAT_WEEKS_BACK, loadWeekHeat } from "./heat";
 import { buildScheduleResponse } from "./schedule";
-import { addWeeks, CRON_INTERVAL_SECONDS, FetchBudget, weekOf, type RefreshMode } from "./schedule_subjects";
+import { addWeeks, CRON_INTERVAL_SECONDS, FetchBudget, weekOf } from "./schedule_subjects";
 import { loadSeasonCatalogue } from "./seasons";
-import { HttpError, type Env, type ScheduleResponse } from "./types";
+import { HttpError, type Env, type RefreshMode, type ScheduleResponse } from "./types";
 import { boolParam, clampInt, currentShanghaiDate, dateParam, parseSeason, seasonDateRange } from "./utils";
 
 /**
@@ -68,7 +68,7 @@ export async function getSeason(
   const sort = mode === "trending" ? "heat" : url.searchParams.get("sort") ?? "rank";
   if (sort !== "heat" && sort !== "rank") throw new HttpError(400, "INVALID_PARAMETER", "Season lists sort by heat or rank.");
   const result = await loadSeasonCatalogue(env, season, sort, boolParam(url.searchParams.get("includeNsfw")),
-    boolParam(url.searchParams.get("force")), (task) => ctx.waitUntil(task));
+    "request", boolParam(url.searchParams.get("force")), (task) => ctx.waitUntil(task));
   const cache = { ...result.cache, etag: `${result.cache.etag.slice(0, -1)}-${mode}-${limit}-${offset}"` };
   const total = result.value.total;
   return cachedJson({
@@ -145,18 +145,21 @@ export async function refreshLive(env: Env): Promise<void> {
 /**
  * Daily: the season catalogues clients read, this season's trending and
  * list (each about nine Bangumi requests, as Bangumi returns 20 a page),
- * bangumi-data and the calendar, then old cache objects go.
+ * bangumi-data and the calendar, then old cache objects go. [mode] is the
+ * cron's, or a request's when started by POST /v1/internal/refresh, whose
+ * work after the response gets only 30 seconds.
  */
-export async function refreshMaterializedCaches(env: Env): Promise<void> {
+export async function refreshMaterializedCaches(env: Env, mode: RefreshMode): Promise<void> {
   const season = parseSeason(null);
-  const client = new BangumiClient(env);
+  const client = new BangumiClient(env, mode);
   const results = await Promise.allSettled([
-    loadSeasonCatalogue(env, season, "heat", false, true),
-    loadSeasonCatalogue(env, season, "rank", false, true),
+    loadSeasonCatalogue(env, season, "heat", false, mode, true),
+    loadSeasonCatalogue(env, season, "rank", false, mode, true),
     loadBangumiData(env, true),
     getOrSetJson(env, "source/calendar", { ttlSeconds: 60 * 60, force: true }, () => client.getCalendarSubjects()),
   ]);
   await cleanupExpiredCacheObjects(env);
   const failures = results.flatMap((result) => result.status === "rejected" ? [result.reason] : []);
-  if (failures.length) throw new AggregateError(failures, "Daily refresh incomplete");
+  // Workers Logs keeps the message but not the errors inside, so the message names them.
+  if (failures.length) throw new AggregateError(failures, `Daily refresh incomplete: ${failures.join("; ")}`);
 }

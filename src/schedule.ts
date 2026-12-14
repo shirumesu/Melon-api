@@ -10,10 +10,9 @@ import {
   pending,
   weekOf,
   type FetchBudget,
-  type RefreshMode,
   type ScheduleSubject,
 } from "./schedule_subjects";
-import type { Env, ScheduleOccurrence, ScheduleResponse, SubjectListItem } from "./types";
+import type { Env, RefreshMode, ScheduleOccurrence, ScheduleResponse, SubjectListItem } from "./types";
 import {
   addDays,
   compact,
@@ -50,7 +49,7 @@ export async function buildScheduleResponse(
   const ids = [...airing.keys()];
   const [subjects, calendar] = await Promise.all([
     loadAiringSubjects(env, airing, ids, budget, mode, background),
-    loadCalendar(env, input.force, background),
+    loadCalendar(env, mode, input.force, background),
   ]);
   // Clients 0.4 and earlier read heat from here; later ones ask /v1/schedule/heat.
   const heat = (await loadWeekHeat(env, weekOf(startDate), budget, mode, { background })).value;
@@ -80,10 +79,11 @@ export async function buildScheduleResponse(
 /** Bangumi's own calendar of airing shows, which carries covers before their details arrive. */
 function loadCalendar(
   env: Env,
+  mode: RefreshMode,
   force = false,
   background?: (task: Promise<unknown>) => void,
 ): Promise<SubjectListItem[]> {
-  const client = new BangumiClient(env, AbortSignal.timeout(15_000));
+  const client = new BangumiClient(env, mode, AbortSignal.timeout(15_000));
   return getOrSetJson(env, "source/calendar", { ttlSeconds: 60 * 60, force }, () => client.getCalendarSubjects(), background)
     .then((result) => result.value)
     .catch((error) => {

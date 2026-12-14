@@ -1,7 +1,7 @@
 import { BangumiClient, mapLimit } from "./bangumi";
 import type { Airing } from "./bangumi_data";
 import { cacheKey, getOrSetJson } from "./cache";
-import { HttpError, type EpisodeBrief, type Env, type ScheduleOccurrence, type SubjectListItem } from "./types";
+import { HttpError, type EpisodeBrief, type Env, type RefreshMode, type ScheduleOccurrence, type SubjectListItem } from "./types";
 
 const STORE_KEY = "schedule/subjects-v1";
 const MINUTE_MS = 60 * 1000;
@@ -72,13 +72,6 @@ export class BudgetSpent extends Error {
   }
 }
 
-/**
- * The cron refreshes whatever falls due before its next run; a request
- * fetches what is missing, and what is overdue by more than a run, as when
- * the cron stops.
- */
-export type RefreshMode = "cron" | "request";
-
 function due(at: number | undefined, ttl: number, now: number, mode: RefreshMode): boolean {
   return at == null || now - at > ttl + (mode === "cron" ? -CRON_INTERVAL_MS : CRON_INTERVAL_MS);
 }
@@ -140,7 +133,7 @@ async function loadPremiereMonth(
       refreshAheadSeconds: mode === "cron" ? CRON_INTERVAL_SECONDS : undefined,
     },
     async () => {
-      const client = new BangumiClient(env, AbortSignal.timeout(20_000));
+      const client = new BangumiClient(env, mode, AbortSignal.timeout(20_000));
       const items: SubjectListItem[] = [];
       for (;;) {
         if (!budget.take()) throw new BudgetSpent();
@@ -205,7 +198,7 @@ async function refresh(
       Number(a.kind === "episodes") - Number(b.kind === "episodes") ||
       (a.at ?? 0) + a.ttl - ((b.at ?? 0) + b.ttl));
 
-  const client = new BangumiClient(env, AbortSignal.timeout(20_000));
+  const client = new BangumiClient(env, mode, AbortSignal.timeout(20_000));
   // Six at a time: a Worker keeps at most six connections open.
   await mapLimit(jobs, 6, async (job) => {
     if (!budget.take()) return;

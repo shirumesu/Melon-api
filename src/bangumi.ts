@@ -4,6 +4,7 @@ import type {
   Env,
   ImageSet,
   Paged,
+  RefreshMode,
   SubjectListItem,
 } from "./types";
 import {
@@ -88,8 +89,20 @@ export type SearchInput = {
   includeNsfw: boolean;
 };
 
+/**
+ * How long one Bangumi request may take. A client waits on a request; a
+ * cron run waits on nobody, and Bangumi now and then takes over 10 s to
+ * answer, which used to fail a whole season catalogue in the daily refresh.
+ */
+const REQUEST_TIMEOUT_MS: Record<RefreshMode, number> = { request: 10_000, cron: 30_000 };
+
 export class BangumiClient {
-  constructor(private readonly env: Env, private readonly signal?: AbortSignal) {}
+  /** [deadline], when given, also ends whatever request is still running: the time a batch has in all. */
+  constructor(
+    private readonly env: Env,
+    private readonly mode: RefreshMode,
+    private readonly deadline?: AbortSignal,
+  ) {}
 
   async searchSubjects(input: SearchInput): Promise<Paged<SubjectListItem>> {
     const filter: Record<string, unknown> = {
@@ -237,12 +250,13 @@ export class BangumiClient {
       headers.set("authorization", `Bearer ${this.env.BANGUMI_ACCESS_TOKEN}`);
     }
 
+    const ownTime = AbortSignal.timeout(REQUEST_TIMEOUT_MS[this.mode]);
     let response: Response;
     try {
       response = await fetch(`${baseApi(this.env)}${path}`, {
         ...init,
         headers,
-        signal: this.signal ? AbortSignal.any([this.signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000),
+        signal: this.deadline ? AbortSignal.any([this.deadline, ownTime]) : ownTime,
       });
     } catch (error) {
       const timeout = error instanceof DOMException && ["TimeoutError", "AbortError"].includes(error.name);
