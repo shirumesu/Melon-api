@@ -15,7 +15,7 @@ import { docsHtml, openApiSpec } from "./openapi";
 import { sourceRules } from "./sources";
 import { deleteSettings, getSettings, putSettings } from "./sync";
 import { HttpError, type Env } from "./types";
-import { boolParam, errorJson, json, preflightResponse, requireAdmin } from "./utils";
+import { boolParam, errorJson, json, logFailure, preflightResponse, requireAdmin } from "./utils";
 
 // wrangler.toml's crons: the daily one refreshes season lists and
 // bangumi-data, the 15-minute one heat and the schedules clients open.
@@ -37,7 +37,7 @@ export default {
       }
       return response;
     } catch (error) {
-      console.error(error);
+      logFailure("error", `${request.method} ${new URL(request.url).pathname}`, error);
       const maybeHttp = error as HttpError;
       if (typeof maybeHttp.status === "number") {
         const response = errorJson(

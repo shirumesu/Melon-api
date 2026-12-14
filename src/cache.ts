@@ -1,4 +1,5 @@
 import { BudgetSpent, type CachePolicy, type Env } from "./types";
+import { logFailure } from "./utils";
 
 type CacheEnvelope<T> = {
   value: T;
@@ -41,7 +42,7 @@ export async function getOrSetJson<T>(
   if (!policy.force) {
     let cached = await readJson<T>(env, key, { allowExpired: true }).catch(
       (error) => {
-        console.warn(`Cache read failed for ${key}`, error);
+        logFailure("warn", `Cache read failed for ${key}`, error);
         return null;
       },
     );
@@ -74,7 +75,7 @@ export async function getOrSetJson<T>(
   ) {
     background(
       loadFresh(env, key, policy, loader, background, false).catch((error) => {
-        if (!(error instanceof BudgetSpent)) console.warn(`Background refresh failed for ${key}`, error);
+        if (!(error instanceof BudgetSpent)) logFailure("warn", `Background refresh failed for ${key}`, error);
       }),
     );
     return result(key, stale, true, true);
@@ -87,7 +88,7 @@ export async function getOrSetJson<T>(
         (policy.maxStaleSeconds ?? DEFAULT_STALE_RETENTION_SECONDS) * 1000 &&
         (policy.canServeStale?.(stale.value) ?? true)) {
       // A load put off for want of budget is no failure: the stale copy is what was meant.
-      if (!(error instanceof BudgetSpent)) console.warn(`Loader failed for ${key}; returning stale cache`, error);
+      if (!(error instanceof BudgetSpent)) logFailure("warn", `Loader failed for ${key}; returning stale cache`, error);
       return result(key, stale, true, true);
     }
     throw error;
@@ -135,7 +136,7 @@ async function loadFresh<T>(
       expiresAt: new Date(now.getTime() + ttl * 1000).toISOString(),
     };
     const writing = writeJson(env, key, envelope).catch((error) => {
-      console.warn(`Cache write failed for ${key}`, error);
+      logFailure("warn", `Cache write failed for ${key}`, error);
     });
     if (background && env.CACHE_BUCKET) background(writing);
     else await writing;

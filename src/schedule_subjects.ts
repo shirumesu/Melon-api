@@ -2,6 +2,7 @@ import { BangumiClient, mapLimit } from "./bangumi";
 import type { Airing } from "./bangumi_data";
 import { cacheKey, getOrSetJson } from "./cache";
 import { BudgetSpent, HttpError, type EpisodeBrief, type Env, type RefreshMode, type ScheduleOccurrence, type SubjectListItem } from "./types";
+import { logFailure } from "./utils";
 
 const STORE_KEY = "schedule/subjects-v1";
 const MINUTE_MS = 60 * 1000;
@@ -86,7 +87,7 @@ export async function loadAiringSubjects(
   const lists = await Promise.all(premiereMonths(airing, ids).map((month) =>
     loadPremiereMonth(env, month, budget, mode, background).catch((error) => {
       // Its subjects then wait for their own details, counted as incomplete.
-      if (!(error instanceof BudgetSpent)) console.warn(`Premiere month ${month} unavailable`, error);
+      if (!(error instanceof BudgetSpent)) logFailure("warn", `Premiere month ${month} unavailable`, error);
       return null;
     })));
   const listed: Listed = new Map();
@@ -218,7 +219,7 @@ async function refresh(
         return;
       }
       if (error instanceof HttpError && error.status === 429) budget.stop();
-      console.warn(`Schedule subject ${job.id} ${job.kind} unavailable`, error);
+      logFailure("warn", `Schedule subject ${job.id} ${job.kind} unavailable`, error);
     }
   });
 

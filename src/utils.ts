@@ -1,5 +1,14 @@
 import { HttpError, type ApiError, type Env, type SeasonInfo } from "./types";
 
+/**
+ * Logs [error] after [message]. Workers Logs keeps an error handed to the
+ * console as its stack alone, without the line saying what went wrong, so
+ * that line goes into the text as well.
+ */
+export function logFailure(level: "warn" | "error", message: string, error: unknown): void {
+  console[level](`${message}: ${error}`, error);
+}
+
 export function json(data: unknown, init: ResponseInit = {}): Response {
   const headers = new Headers(init.headers);
   headers.set("content-type", "application/json; charset=utf-8");

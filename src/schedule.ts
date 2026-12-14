@@ -18,6 +18,7 @@ import {
   compact,
   currentShanghaiDate,
   formatInShanghai,
+  logFailure,
   shanghaiDayStart,
   weekdayInShanghai,
 } from "./utils";
@@ -87,7 +88,7 @@ function loadCalendar(
   return getOrSetJson(env, "source/calendar", { ttlSeconds: 60 * 60, force }, () => client.getCalendarSubjects(), background)
     .then((result) => result.value)
     .catch((error) => {
-      console.warn("Bangumi calendar enrichment unavailable", error);
+      logFailure("warn", "Bangumi calendar enrichment unavailable", error);
       return [];
     });
 }
